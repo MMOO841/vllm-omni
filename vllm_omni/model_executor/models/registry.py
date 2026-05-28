@@ -5,6 +5,27 @@ from vllm.model_executor.models.registry import (
 )
 
 _OMNI_MODELS = {
+    "KhalaForConditionalGeneration": (
+        "khala",
+        "khala_backbone",
+        "KhalaBackboneForConditionalGeneration",
+    ),
+    "KhalaBackboneForConditionalGeneration": (
+        "khala",
+        "khala_backbone",
+        "KhalaBackboneForConditionalGeneration",
+    ),
+    "KhalaSuperresForConditionalGeneration": (
+        "khala",
+        "khala_superres",
+        "KhalaSuperresForConditionalGeneration",
+    ),
+    "KhalaDecoderForConditionalGeneration": (
+        "khala",
+        "khala_decoder",
+        "KhalaDecoderForConditionalGeneration",
+    ),
+
     "Qwen2_5OmniForConditionalGeneration": (
         "qwen2_5_omni",
         "qwen2_5_omni",

@@ -1,0 +1,93 @@
+# Khala: backbone -> superres -> decoder (real Megatron + DacRVQ)
+stage_args:
+  - stage_id: 0
+    stage_type: llm
+    is_comprehension: true
+    runtime:
+      devices: "0"
+      max_batch_size: 1
+    engine_args:
+      model_stage: backbone
+      model_arch: KhalaBackboneForConditionalGeneration
+      worker_type: ar
+      scheduler_cls: vllm_omni.core.sched.omni_ar_scheduler.OmniARScheduler
+      enforce_eager: true
+      trust_remote_code: true
+      async_scheduling: false
+      enable_prefix_caching: false
+      engine_output_type: latent
+      gpu_memory_utilization: 0.55
+      max_num_batched_tokens: 512
+      max_model_len: 25600
+      skip_tokenizer_init: true
+      custom_process_next_stage_input_func: vllm_omni.model_executor.stage_input_processors.khala.backbone2superres
+      default_sampling_params:
+        temperature: 1.0
+        top_k: 80
+        max_tokens: 1
+        seed: 42
+        detokenize: false
+  - stage_id: 1
+    stage_type: llm
+    engine_input_source: [0]
+    custom_process_input_func: vllm_omni.model_executor.stage_input_processors.khala.backbone2superres
+    runtime:
+      devices: "1"
+      max_batch_size: 1
+    engine_args:
+      model_stage: superres
+      model_arch: KhalaSuperresForConditionalGeneration
+      worker_type: ar
+      scheduler_cls: vllm_omni.core.sched.omni_ar_scheduler.OmniARScheduler
+      enforce_eager: true
+      trust_remote_code: true
+      async_scheduling: false
+      enable_prefix_caching: false
+      engine_output_type: latent
+      gpu_memory_utilization: 0.55
+      max_num_batched_tokens: 8192
+      max_model_len: 8192
+      skip_tokenizer_init: true
+      custom_process_next_stage_input_func: vllm_omni.model_executor.stage_input_processors.khala.superres2decoder
+      default_sampling_params:
+        temperature: 1.0
+        top_k: 10
+        max_tokens: 1
+        seed: 42
+        detokenize: false
+  - stage_id: 2
+    stage_type: llm
+    engine_input_source: [1]
+    custom_process_input_func: vllm_omni.model_executor.stage_input_processors.khala.superres2decoder
+    final_output: true
+    final_output_type: audio
+    runtime:
+      devices: "2"
+      max_batch_size: 1
+    engine_args:
+      model_stage: decoder
+      model_arch: KhalaDecoderForConditionalGeneration
+      worker_type: ar
+      scheduler_cls: vllm_omni.core.sched.omni_ar_scheduler.OmniARScheduler
+      enforce_eager: true
+      trust_remote_code: true
+      async_scheduling: false
+      enable_prefix_caching: false
+      engine_output_type: audio
+      gpu_memory_utilization: 0.5
+      max_num_batched_tokens: 131072
+      max_model_len: 131072
+      skip_tokenizer_init: true
+      default_sampling_params:
+        temperature: 0.0
+        max_tokens: 1
+        seed: 42
+        detokenize: true
+
+runtime:
+  enabled: true
+  edges:
+    - from: 0
+      to: 1
+    - from: 1
+      to: 2
