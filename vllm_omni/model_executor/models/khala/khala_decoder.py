@@ -410,7 +410,9 @@ class KhalaDecoderForConditionalGeneration(nn.Module):
 
         if waveform is None:
             return torch.zeros(0, dtype=torch.float32)
-        return waveform.squeeze(0).squeeze(0).to(dtype=torch.float32)
+        # DacRVQ returns [batch=1, channels=2, samples] for the golden stereo config.
+        # Keep [C, S]; flattening to 1-D later collapses L||R into mono at 2x duration.
+        return waveform.squeeze(0).to(dtype=torch.float32)
 
     def forward(
         self,
@@ -466,6 +468,7 @@ class KhalaDecoderForConditionalGeneration(nn.Module):
             debug(
                 "decoder",
                 "decode done",
+                shape=list(wav.shape),
                 samples=wav.numel(),
                 rms=float(wav.pow(2).mean().sqrt().item()),
                 max=float(wav.abs().max().item()),
@@ -477,7 +480,7 @@ class KhalaDecoderForConditionalGeneration(nn.Module):
             return OmniOutput(
                 text_hidden_states=hs,
                 multimodal_outputs={
-                    "audio": wav.detach().cpu().contiguous().reshape(-1),
+                    "audio": wav.detach().cpu().contiguous(),
                     "sample_rate": torch.tensor(
                         [self._sample_rate], dtype=torch.int32
                     ),

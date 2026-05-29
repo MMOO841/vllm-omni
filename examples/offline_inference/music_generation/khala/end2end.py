@@ -82,13 +82,22 @@ def save_audio(output_dir: str, request_id: str, mm: dict) -> str | None:
     else:
         sr_val = sr_raw
     sr = int(sr_val.item()) if hasattr(sr_val, "item") else int(sr_val)
-    samples = audio_tensor.flatten().numpy()
+    if audio_tensor.ndim == 2:
+        # Decoder emits [C, S]; soundfile expects [S, C] for stereo PCM.
+        samples = audio_tensor.numpy().T
+        n_frames = samples.shape[0]
+        n_channels = samples.shape[1]
+    else:
+        samples = audio_tensor.flatten().numpy()
+        n_frames = samples.size
+        n_channels = 1
     if samples.size == 0:
-        samples = np.zeros(1, dtype=np.float32)
+        samples = np.zeros((1, 1), dtype=np.float32)
+        n_frames, n_channels = 1, 1
     path = os.path.join(output_dir, f"khala_0_{request_id}.wav")
     sf.write(path, samples, sr)
-    _p("Wrote WAV", path=path, samples=samples.size, sr=sr)
-    logger.info("Wrote %s (%d samples)", path, samples.size)
+    _p("Wrote WAV", path=path, frames=n_frames, channels=n_channels, sr=sr)
+    logger.info("Wrote %s (%d frames, %d channels)", path, n_frames, n_channels)
     return path
 
 
